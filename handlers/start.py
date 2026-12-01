@@ -17,7 +17,6 @@ from config import (
     HELP_IMAGE,
     SUPPORT_CHAT,
     SUPPORT_CHANNEL,
-    OWNER_ID,
     BOT_NAME,
 )
 
@@ -130,7 +129,40 @@ HELP_PAGES = {
 
 
 def get_start_keyboard(bot_username):
-    rows = []
+    rows = [
+        [
+            InlineKeyboardButton(
+                "👑 𝐎ᴡɴᴇʀ 𝐈ɴғᴏ",
+                url="https://t.me/govind_official_mp13",
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "🌐 𝐎ғғɪᴄɪᴀʟ 𝐖ᴇʙsɪᴛᴇ",
+                url="https://govind-bots.github.io/About-webside/",
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "📸 𝐈ɴsᴛᴀɢʀᴀᴍ 𝟷",
+                url="https://www.instagram.com/govind_official_mp13/",
+            ),
+            InlineKeyboardButton(
+                "📸 𝐈ɴsᴛᴀɢʀᴀᴍ 𝟸",
+                url="https://www.instagram.com/govind_official_mp/",
+            ),
+        ],
+        [
+            InlineKeyboardButton(
+                "🛍 𝐎ɴʟɪɴᴇ 𝐒ʜᴏᴘ",
+                url="https://online-shop-p23x.onrender.com/",
+            ),
+            InlineKeyboardButton(
+                "🎬 𝐆ᴏᴠɪɴᴅ𝐑ᴇᴇʟs",
+                url="https://govindreels.onrender.com/",
+            ),
+        ],
+    ]
 
     if bot_username:
         rows.append([
@@ -141,7 +173,6 @@ def get_start_keyboard(bot_username):
         ])
 
     rows.append([
-        InlineKeyboardButton("👑 𝐎ᴡɴᴇʀ", url=f"tg://user?id={OWNER_ID}"),
         InlineKeyboardButton("🧬 𝐂ʟᴏɴᴇ", url="https://t.me/Adishax_music_bot"),
     ])
 
@@ -150,6 +181,7 @@ def get_start_keyboard(bot_username):
     if support:
         third_row.append(InlineKeyboardButton("💬 𝐒ᴜᴘᴘᴏʀᴛ", url=support))
 
+    # Keep the existing private source-video flow unchanged.
     third_row.append(InlineKeyboardButton("📦 𝐒ᴏᴜʀᴄᴇ", callback_data="source_menu"))
 
     if third_row:
@@ -165,7 +197,10 @@ def get_start_keyboard(bot_username):
 def get_source_keyboard():
     return InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("👑 𝐎ᴡɴᴇʀ", url=f"tg://user?id={OWNER_ID}"),
+            InlineKeyboardButton(
+                "👑 𝐎ᴡɴᴇʀ",
+                url="https://t.me/govind_official_mp13",
+            ),
             InlineKeyboardButton("🔙 𝐁ᴀᴄᴋ", callback_data="start_home"),
         ]
     ])

@@ -8,9 +8,10 @@ from pyrogram.errors import FloodWait
 
 LOGGER = logging.getLogger(__name__)
 
-SPAM_CHATS = {}
+ACTIVE_TAG_TASKS = {}
 TAG_BATCH_SIZE = 5
 TAG_DELAY_SECONDS = 7
+MAX_FLOOD_WAIT = 300
 
 
 def _is_group(message):
@@ -20,6 +21,7 @@ def _is_group(message):
 async def _is_admin(client, chat_id, user_id):
     if not user_id:
         return False
+
     try:
         member = await client.get_chat_member(chat_id, user_id)
         return member.status in (
@@ -27,133 +29,214 @@ async def _is_admin(client, chat_id, user_id):
             ChatMemberStatus.ADMINISTRATOR,
         )
     except Exception:
-        LOGGER.exception("Tag command admin check failed in %s", chat_id)
+        LOGGER.exception("Could not verify admin %s in chat %s", user_id, chat_id)
         return False
 
 
-def register_tagall_handlers(app):
-    async def run_tagging(client, message, custom_text):
-        chat_id = message.chat.id
-        stop_event = asyncio.Event()
-        SPAM_CHATS[chat_id] = stop_event
-        sent_count = 0
-        batch = []
+async def _sleep_or_stop(stop_event, seconds):
+    try:
+        await asyncio.wait_for(stop_event.wait(), timeout=seconds)
+        return True
+    except asyncio.TimeoutError:
+        return False
 
-        try:
-            async for member in client.get_chat_members(chat_id):
+
+def _mention(user):
+    display_name = " ".join(
+        part for part in (user.first_name, user.last_name) if part
+    ).strip() or "Member"
+    return f'<a href="tg://user?id={user.id}">{html.escape(display_name)}</a>'
+
+
+async def _send_batch(bot, chat_id, members, custom_text):
+    mentions = "\\n".join(_mention(user) for user in members)
+    prefix = f"{html.escape(custom_text)}\\n\\n" if custom_text else ""
+    return await bot.send_message(
+        chat_id,
+        prefix + mentions,
+        parse_mode="html",
+        disable_web_page_preview=True,
+    )
+
+
+async def _tag_members(bot, assistant, message, custom_text, stop_event):
+    chat_id = message.chat.id
+    tagged = 0
+    skipped = 0
+    batch = []
+
+    try:
+        # The logged-in assistant account reads the participant list. The bot
+        # account sends the mentions, so the assistant does not need send rights.
+        async for member in assistant.get_chat_members(chat_id, limit=0):
+            if stop_event.is_set():
+                break
+
+            user = getattr(member, "user", None)
+            if (
+                not user
+                or getattr(user, "is_bot", False)
+                or getattr(user, "is_deleted", False)
+            ):
+                skipped += 1
+                continue
+
+            batch.append(user)
+
+            if len(batch) >= TAG_BATCH_SIZE:
                 if stop_event.is_set():
                     break
 
-                user = member.user
-                if not user or user.is_bot or user.is_deleted:
-                    continue
-
-                name = html.escape(user.first_name or "User")
-                batch.append(f'<a href="tg://user?id={user.id}">{name}</a>')
-
-                if len(batch) >= TAG_BATCH_SIZE:
-                    if stop_event.is_set():
+                try:
+                    await _send_batch(bot, chat_id, batch, custom_text)
+                except FloodWait as exc:
+                    wait_seconds = int(getattr(exc, "value", 0) or 0)
+                    if wait_seconds > MAX_FLOOD_WAIT:
+                        await message.reply_text(
+                            "Telegram rate limit is too long. Tagging was paused "
+                            f"after {tagged} members; try again in {wait_seconds} seconds."
+                        )
+                        return
+                    if await _sleep_or_stop(stop_event, wait_seconds):
                         break
-                    body = "\n".join(batch)
-                    prefix = f"{html.escape(custom_text)}\n\n" if custom_text else ""
-                    await client.send_message(
-                        chat_id,
-                        f"{prefix}{body}",
-                        parse_mode="html",
-                        disable_web_page_preview=True,
-                    )
-                    sent_count += len(batch)
-                    batch.clear()
-                    await asyncio.sleep(TAG_DELAY_SECONDS)
+                    await _send_batch(bot, chat_id, batch, custom_text)
 
-            if batch and not stop_event.is_set():
-                prefix = f"{html.escape(custom_text)}\n\n" if custom_text else ""
-                body = "\n".join(batch)
-                await client.send_message(
-                    chat_id,
-                    f"{prefix}{body}",
-                    parse_mode="html",
-                    disable_web_page_preview=True,
-                )
-                sent_count += len(batch)
+                tagged += len(batch)
+                batch.clear()
 
-            if stop_event.is_set():
-                await message.reply_text(
-                    f"Tagging stopped. Total tagged: {sent_count}"
-                )
-            else:
-                await message.reply_text(
-                    f"Tagging completed. Total tagged: {sent_count}"
-                )
+                if await _sleep_or_stop(stop_event, TAG_DELAY_SECONDS):
+                    break
 
-        except FloodWait as exc:
-            LOGGER.warning(
-                "Tagging hit FloodWait in %s: %s seconds",
-                chat_id,
-                exc.value,
-            )
-            await message.reply_text(
-                f"Telegram rate limit reached. Tagging stopped; "
-                f"please try again after {exc.value} seconds."
-            )
-        except Exception:
-            LOGGER.exception("Tagging failed in chat %s", chat_id)
+        if batch and not stop_event.is_set():
             try:
-                await message.reply_text(
-                    "Tagging could not be completed. Please check that "
-                    "the bot can view group members and send messages."
-                )
-            except Exception:
-                pass
-        finally:
-            if SPAM_CHATS.get(chat_id) is stop_event:
-                SPAM_CHATS.pop(chat_id, None)
+                await _send_batch(bot, chat_id, batch, custom_text)
+            except FloodWait as exc:
+                wait_seconds = int(getattr(exc, "value", 0) or 0)
+                if wait_seconds > MAX_FLOOD_WAIT:
+                    await message.reply_text(
+                        "Telegram rate limit is too long. Tagging was paused "
+                        f"after {tagged} members; try again in {wait_seconds} seconds."
+                    )
+                    return
+                if not await _sleep_or_stop(stop_event, wait_seconds):
+                    await _send_batch(bot, chat_id, batch, custom_text)
+                else:
+                    batch.clear()
+                    return
+            tagged += len(batch)
 
-    @app.on_message(
-        filters.command(
-            ["utag", "uall", "tagall", "all", "tagmember"],
-            prefixes=["/", "@", "."],
+        if stop_event.is_set():
+            status = "Tagging stopped."
+        else:
+            status = "Tagging completed."
+
+        await message.reply_text(
+            f"{status}\\nTagged: {tagged}\\nSkipped (bots/deleted): {skipped}"
         )
-        & filters.group
-    )
-    async def tag_all_users(client, message):
+
+    except FloodWait as exc:
+        LOGGER.warning("FloodWait while tagging chat %s: %s", chat_id, exc)
+        await message.reply_text(
+            f"Telegram rate limit reached. Tagging stopped. "
+            f"Please retry after {getattr(exc, 'value', 'a short wait')} seconds."
+        )
+    except Exception as exc:
+        LOGGER.exception("Tagging failed in chat %s", chat_id)
+        error_name = type(exc).__name__
+        await message.reply_text(
+            "Could not read the group member list or send mentions.\\n"
+            f"Error: {error_name}.\\n"
+            "Make sure the assistant account is a member of this group and "
+            "the bot is allowed to send messages."
+        )
+
+
+def register_tagall_handlers(app, assistant):
+    async def start_tagging(client, message):
         chat_id = message.chat.id
 
         if not _is_group(message):
-            return await message.reply_text(
-                "This command works in groups only."
-            )
+            return await message.reply_text("This command works in groups only.")
 
         if not message.from_user or not await _is_admin(
             client, chat_id, message.from_user.id
         ):
-            return await message.reply_text(
-                "Only group admins can use this command."
-            )
+            return await message.reply_text("Only group admins can use this command.")
 
-        if chat_id in SPAM_CHATS:
+        existing = ACTIVE_TAG_TASKS.get(chat_id)
+        if existing and not existing.done():
             return await message.reply_text(
-                "A tagging process is already active in this group. "
+                "A tagging process is already running in this group. "
                 "Use /stoputag to stop it."
             )
 
-        parts = (message.text or "").split(maxsplit=1)
+        command = (message.command or [""])[0].lower()
+        parts = (message.text or message.caption or "").split(maxsplit=1)
         custom_text = parts[1].strip() if len(parts) > 1 else ""
 
-        command = message.command[0].lower() if message.command else ""
         if command in ("utag", "uall") and not custom_text:
             return await message.reply_text(
-                "Please add a message to tag with. "
-                "Example: /utag Hi everyone!"
+                "Add a message after the command.\\nExample: /utag Hello everyone!"
             )
 
-        await message.reply_text(
-            "Tagging started. Members will be mentioned in batches of 5 "
-            "with a 7-second pause. Use /stoputag to stop."
-        )
-        await run_tagging(client, message, custom_text)
+        if assistant is None or not assistant.is_connected:
+            return await message.reply_text(
+                "The assistant user session is not connected. "
+                "Please configure SESSION_STRING and restart the bot."
+            )
 
-    @app.on_message(
+        try:
+            await assistant.get_chat_member(chat_id, "me")
+        except Exception:
+            return await message.reply_text(
+                "The assistant account must join this group before it can read "
+                "the member list."
+            )
+
+        status = await message.reply_text(
+            f"Tagging started. Members will be mentioned in groups of "
+            f"{TAG_BATCH_SIZE}, with a {TAG_DELAY_SECONDS}-second pause.\\n"
+            "Use /stoputag to cancel."
+        )
+        stop_event = asyncio.Event()
+        task = asyncio.create_task(
+            _tag_members(client, assistant, status, custom_text, stop_event),
+            name=f"tagall-{chat_id}",
+        )
+        ACTIVE_TAG_TASKS[chat_id] = (task, stop_event)
+
+        def cleanup(done_task):
+            current = ACTIVE_TAG_TASKS.get(chat_id)
+            if current and current[0] is done_task:
+                ACTIVE_TAG_TASKS.pop(chat_id, None)
+
+        task.add_done_callback(cleanup)
+
+    async def stop_tagging(client, message):
+        chat_id = message.chat.id
+
+        if not message.from_user or not await _is_admin(
+            client, chat_id, message.from_user.id
+        ):
+            return await message.reply_text("Only group admins can stop tagging.")
+
+        active = ACTIVE_TAG_TASKS.get(chat_id)
+        if not active:
+            return await message.reply_text("No tagging process is active.")
+
+        _, stop_event = active
+        stop_event.set()
+        await message.reply_text("Stopping the tagging process...")
+
+    app.on_message(
+        filters.command(
+            ["utag", "uall", "tagall", "all", "tagmember"],
+            prefixes=["/", "."],
+        )
+        & filters.group
+    )(start_tagging)
+
+    app.on_message(
         filters.command(
             [
                 "stoputag",
@@ -162,28 +245,10 @@ def register_tagall_handlers(app):
                 "offuall",
                 "utagoff",
                 "ualloff",
+                "stopall",
                 "cancel",
             ],
-            prefixes=["/", "@", "."],
+            prefixes=["/", "."],
         )
         & filters.group
-    )
-    async def stop_tagging(client, message):
-        chat_id = message.chat.id
-        if not message.from_user or not await _is_admin(
-            client, chat_id, message.from_user.id
-        ):
-            return await message.reply_text(
-                "Only group admins can stop tagging."
-            )
-
-        stop_event = SPAM_CHATS.get(chat_id)
-        if not stop_event:
-            return await message.reply_text(
-                "No tagging process is active."
-            )
-
-        stop_event.set()
-        await message.reply_text(
-            "Please wait, stopping the tagging process..."
-        )
+    )(stop_tagging)

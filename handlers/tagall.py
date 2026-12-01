@@ -49,8 +49,8 @@ def _mention(user):
 
 
 async def _send_batch(bot, chat_id, members, custom_text):
-    mentions = "\\n".join(_mention(user) for user in members)
-    prefix = f"{html.escape(custom_text)}\\n\\n" if custom_text else ""
+    mentions = "\n".join(_mention(user) for user in members)
+    prefix = f"{html.escape(custom_text)}\n\n" if custom_text else ""
     return await bot.send_message(
         chat_id,
         prefix + mentions,
@@ -131,7 +131,7 @@ async def _tag_members(bot, assistant, message, custom_text, stop_event):
             status = "Tagging completed."
 
         await message.reply_text(
-            f"{status}\\nTagged: {tagged}\\nSkipped (bots/deleted): {skipped}"
+            f"{status}\nTagged: {tagged}\nSkipped (bots/deleted): {skipped}"
         )
 
     except FloodWait as exc:
@@ -144,8 +144,8 @@ async def _tag_members(bot, assistant, message, custom_text, stop_event):
         LOGGER.exception("Tagging failed in chat %s", chat_id)
         error_name = type(exc).__name__
         await message.reply_text(
-            "Could not read the group member list or send mentions.\\n"
-            f"Error: {error_name}.\\n"
+            "Could not read the group member list or send mentions.\n"
+            f"Error: {error_name}.\n"
             "Make sure the assistant account is a member of this group and "
             "the bot is allowed to send messages."
         )
@@ -176,7 +176,7 @@ def register_tagall_handlers(app, assistant):
 
         if command in ("utag", "uall") and not custom_text:
             return await message.reply_text(
-                "Add a message after the command.\\nExample: /utag Hello everyone!"
+                "Add a message after the command.\nExample: /utag Hello everyone!"
             )
 
         if assistant is None or not assistant.is_connected:
@@ -195,7 +195,7 @@ def register_tagall_handlers(app, assistant):
 
         status = await message.reply_text(
             f"Tagging started. Members will be mentioned in groups of "
-            f"{TAG_BATCH_SIZE}, with a {TAG_DELAY_SECONDS}-second pause.\\n"
+            f"{TAG_BATCH_SIZE}, with a {TAG_DELAY_SECONDS}-second pause.\n"
             "Use /stoputag to cancel."
         )
         stop_event = asyncio.Event()

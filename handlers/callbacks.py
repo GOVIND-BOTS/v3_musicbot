@@ -356,6 +356,45 @@ async def build_queue_text(chat_id):
 def register_callback_handlers(app, stream):
 
 
+    @app.on_callback_query(filters.regex(r"^live_now\\|"))
+    async def live_now_callback(client, query):
+        message = query.message
+        user = query.from_user
+        if not message or not user:
+            await query.answer("Invalid player message.", show_alert=True)
+            return
+        try:
+            target_chat = int((query.data or "").split("|", 1)[1])
+        except (IndexError, ValueError):
+            await query.answer("Invalid live request.", show_alert=True)
+            return
+        if target_chat != message.chat.id:
+            await query.answer("This player belongs to another chat.", show_alert=True)
+            return
+        if not await is_authorized(client, target_chat, user.id):
+            await query.answer("Only admins and authorized users can switch to Live Now.", show_alert=True)
+            return
+        current = await music_queue.get_current(target_chat)
+        if not current or not current.get("is_live"):
+            await query.answer("The current track is not a live stream.", show_alert=True)
+            return
+        source = current.get("webpage_url") or current.get("original_url")
+        if not source:
+            await query.answer("Live stream source is unavailable.", show_alert=True)
+            return
+        await query.answer("Connecting to live stream…")
+        try:
+            fresh = await get_stream_url(source, "video")
+            live_track = dict(current)
+            live_track.update(fresh if isinstance(fresh, dict) else {"url": fresh})
+            live_track["media_type"] = "video"
+            live_track["is_live"] = True
+            await stream.play_live_now(target_chat, live_track)
+            start_progress_updater(client, target_chat, live_track, stream)
+        except Exception as error:
+            LOGGER.exception("Live Now playback failed in %s", target_chat)
+            await query.answer(f"Could not start live stream: {str(error)[:150]}", show_alert=True)
+
     @app.on_callback_query(filters.regex(r"^thumb_change\|"))
     async def thumbnail_change_callback(client, query):
         message = query.message

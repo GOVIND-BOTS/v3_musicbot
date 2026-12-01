@@ -224,6 +224,7 @@ HELP_COMMANDS = {
     "clones": ("📋 My Clones", "Clone", "/clones", "List clone bots connected to your account.", "Private chat.", "/clones"),
     "removeclone": ("🗑 Remove Clone", "Clone", "/removeclone <bot username>", "Disconnect one of your connected clone bots.", "Private chat.", "/removeclone @your_bot"),
     "cancel": ("✖ Cancel", "General", "/cancel", "Cancel a supported ongoing clone/tagging operation.", "Where the operation is active.", "/cancel"),
+    "autotag": ("⏰ Scheduled Reminders", "Group Tools", "/autotag on|off|status", "Enable or disable four daily group reminders at 6 AM, 1 PM, 6 PM and 10 PM IST. These are plain messages and never mention members. Default: OFF.", "Group admin; each group opts in separately.", "/autotag on"),
     "tagall": ("📣 Tag All", "Group Tools", "/tagall [message]", "Mention group members in batches. Aliases: /utag, /uall, /all and /tagmember.", "Group admin; follow Telegram rate limits.", "/tagall Meeting starts now"),
     "all": ("📣 All", "Group Tools", "/all [message]", "Alias of /tagall. Other aliases: /utag, /uall and /tagmember.", "Group admin.", "/all Hello everyone"),
     "tagmember": ("👥 Tag Members", "Group Tools", "/tagmember [message]", "Alias of /tagall. Other aliases: /utag, /uall and /all.", "Group admin.", "/tagmember Hello"),

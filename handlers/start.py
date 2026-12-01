@@ -133,9 +133,43 @@ def get_start_keyboard(bot_username):
         [
             InlineKeyboardButton(
                 "👑 𝐎ᴡɴᴇʀ 𝐈ɴғᴏ",
-                url="https://t.me/govind_official_mp13",
+                callback_data="owner_info",
             )
         ],
+    ]
+
+    if bot_username:
+        rows.append([
+            InlineKeyboardButton(
+                "➕ 𝐀ᴅᴅ 𝐌ᴇ 𝐓ᴏ 𝐆ʀᴏᴜᴘ",
+                url=f"https://t.me/{bot_username}?startgroup=true",
+            )
+        ])
+
+    rows.append([
+        InlineKeyboardButton("👑 𝐎ᴡɴᴇʀ", url="https://t.me/govind_official_mp13"),
+        InlineKeyboardButton("🧬 𝐂ʟᴏɴᴇ", url="https://t.me/Adishax_music_bot"),
+    ])
+
+    support = _safe_url(SUPPORT_CHAT)
+    third_row = []
+    if support:
+        third_row.append(InlineKeyboardButton("💬 𝐒ᴜᴘᴘᴏʀᴛ", url=support))
+
+    third_row.append(InlineKeyboardButton("📦 𝐒ᴏᴜʀᴄᴇ", callback_data="source_menu"))
+
+    if third_row:
+        rows.append(third_row)
+
+    rows.append([
+        InlineKeyboardButton("🎧 𝐇ᴇʟᴘ & 𝐂ᴏᴍᴍᴀɴᴅs", callback_data="help_cmd")
+    ])
+
+    return InlineKeyboardMarkup(rows)
+
+
+def get_owner_info_keyboard():
+    return InlineKeyboardMarkup([
         [
             InlineKeyboardButton(
                 "🌐 𝐎ғғɪᴄɪᴀʟ 𝐖ᴇʙsɪᴛᴇ",
@@ -162,36 +196,8 @@ def get_start_keyboard(bot_username):
                 url="https://govindreels.onrender.com/",
             ),
         ],
-    ]
-
-    if bot_username:
-        rows.append([
-            InlineKeyboardButton(
-                "➕ 𝐀ᴅᴅ 𝐌ᴇ 𝐓ᴏ 𝐆ʀᴏᴜᴘ",
-                url=f"https://t.me/{bot_username}?startgroup=true",
-            )
-        ])
-
-    rows.append([
-        InlineKeyboardButton("🧬 𝐂ʟᴏɴᴇ", url="https://t.me/Adishax_music_bot"),
+        [InlineKeyboardButton("🔙 𝐁ᴀᴄᴋ", callback_data="start_home")],
     ])
-
-    support = _safe_url(SUPPORT_CHAT)
-    third_row = []
-    if support:
-        third_row.append(InlineKeyboardButton("💬 𝐒ᴜᴘᴘᴏʀᴛ", url=support))
-
-    # Keep the existing private source-video flow unchanged.
-    third_row.append(InlineKeyboardButton("📦 𝐒ᴏᴜʀᴄᴇ", callback_data="source_menu"))
-
-    if third_row:
-        rows.append(third_row)
-
-    rows.append([
-        InlineKeyboardButton("🎧 𝐇ᴇʟᴘ & 𝐂ᴏᴍᴍᴀɴᴅs", callback_data="help_cmd")
-    ])
-
-    return InlineKeyboardMarkup(rows)
 
 
 def get_source_keyboard():
@@ -351,6 +357,16 @@ def register_start_handlers(app):
     @app.on_message(filters.command("help"))
     async def help_command(client, message):
         await send_help(message)
+
+    @app.on_callback_query(filters.regex(r"^owner_info$"))
+    async def owner_info_callback(client, query: CallbackQuery):
+        await query.answer()
+        await _edit_menu(
+            query,
+            "👑 <b>𝐆ᴏᴠɪɴᴅ — 𝐎ғғɪᴄɪᴀʟ 𝐋ɪɴᴋs</b>\n\n"
+            "𝐂ʜᴏᴏsᴇ 𝐀ɴʏ 𝐋ɪɴᴋ 𝐁ᴇʟᴏᴡ:",
+            get_owner_info_keyboard(),
+        )
 
     @app.on_callback_query(filters.regex(r"^source_menu$"))
     async def source_menu_callback(client, query: CallbackQuery):

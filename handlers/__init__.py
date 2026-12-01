@@ -59,7 +59,7 @@ def register_handlers(app, stream, assistant, include_clone=True):
     register_welcome_handlers(app)
     register_chatbot_handlers(app)
     register_adisa_handlers(app)
-    register_tagall_handlers(app)
+    register_tagall_handlers(app, assistant)
     register_translate_handlers(app)
     register_whisper_handlers(app)
     register_bin_handlers(app)

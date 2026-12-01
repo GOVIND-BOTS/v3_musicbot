@@ -179,3 +179,24 @@ async def reset_moderation_warnings(chat_id: int, user_id: int):
 
 async def close_db():
     mongo_client.close()
+
+
+async def get_autotag_chat_ids():
+    cursor = settings_collection.find(
+        {"autotag.enabled": True},
+        {"_id": 1},
+    )
+    return [item["_id"] async for item in cursor]
+
+
+async def claim_autotag_slot(chat_id: int, slot: str):
+    """Atomically ensure a scheduled reminder is sent once per group/slot."""
+    result = await settings_collection.update_one(
+        {
+            "_id": chat_id,
+            "autotag.enabled": True,
+            "autotag.last_sent_slot": {"$ne": slot},
+        },
+        {"$set": {"autotag.last_sent_slot": slot}},
+    )
+    return result.modified_count == 1

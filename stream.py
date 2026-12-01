@@ -263,7 +263,7 @@ class MusicStream:
                 )
 
             caption = now_playing_caption(track)
-            keyboard = stream_buttons(chat_id)
+            keyboard = stream_buttons(chat_id, is_live=track.get("is_live", False))
 
             if thumb:
                 try:
@@ -563,6 +563,22 @@ class MusicStream:
             )
 
         return track
+
+
+    async def play_live_now(self, chat_id, track):
+        """Replace the current voice-chat source with a freshly resolved live stream."""
+        await self.start()
+        if not isinstance(track, dict) or not track.get("url"):
+            raise ValueError("Live stream URL is unavailable.")
+        live_track = dict(track)
+        live_track["media_type"] = "video"
+        live_track["is_live"] = True
+        async with self.lock_for(chat_id):
+            media = await self.make_chat_media(chat_id, live_track)
+            await self.calls.play(chat_id, media)
+            await music_queue.set_current(chat_id, live_track)
+        await self.update_player_card(chat_id, live_track)
+        return live_track
 
 
     async def shutdown(self):

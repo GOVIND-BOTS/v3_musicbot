@@ -356,7 +356,7 @@ async def build_queue_text(chat_id):
 def register_callback_handlers(app, stream):
 
 
-    @app.on_callback_query(filters.regex(r"^live_now\\|"))
+    @app.on_callback_query(filters.regex(r"^live_now\|"))
     async def live_now_callback(client, query):
         message = query.message
         user = query.from_user
@@ -393,7 +393,12 @@ def register_callback_handlers(app, stream):
             start_progress_updater(client, target_chat, live_track, stream)
         except Exception as error:
             LOGGER.exception("Live Now playback failed in %s", target_chat)
-            await query.answer(f"Could not start live stream: {str(error)[:150]}", show_alert=True)
+            with suppress(Exception):
+                await client.send_message(
+                    target_chat,
+                    f"Could not start live stream: <code>{escape(str(error)[:150])}</code>",
+                    parse_mode=ParseMode.HTML,
+                )
 
     @app.on_callback_query(filters.regex(r"^thumb_change\|"))
     async def thumbnail_change_callback(client, query):

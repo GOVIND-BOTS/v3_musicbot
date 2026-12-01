@@ -365,6 +365,16 @@ class MusicStream:
             next_track,
         )
 
+        player_message = self.player_messages.get(chat_id)
+        if player_message:
+            from handlers.callbacks import start_progress_updater
+            start_progress_updater(
+                self.assistant,
+                chat_id,
+                next_track,
+                self,
+            )
+
         return next_track
 
 

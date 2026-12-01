@@ -262,6 +262,7 @@ async def send_player_card(client, chat_id, track, stream):
         elapsed=0,
         duration=track.get("duration", 0),
         owner_url=track.get("_owner_url"),
+        is_live=track.get("is_live", False),
     )
 
     thumbnail = track.get("thumbnail")
@@ -325,6 +326,9 @@ async def resolve_track(query, media_type):
         or query
     )
 
+    if track.get("is_live"):
+        media_type = "video"
+
     stream_url = await get_stream_url(
         webpage_url,
         media_type,
@@ -340,6 +344,7 @@ async def resolve_track(query, media_type):
 
     track["webpage_url"] = webpage_url
     track["media_type"] = media_type
+    track["is_live"] = bool(track.get("is_live") or track.get("duration") is None)
 
     return track
 

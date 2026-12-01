@@ -62,6 +62,7 @@ def stream_buttons(
     shuffle=False,
     owner_url=None,
     more_open=False,
+    is_live=False,
 ):
     loop_label = "ON" if str(loop_mode).lower() not in ("off", "none", "false", "0") else "OFF"
     shuffle_label = "ON" if shuffle else "OFF"
@@ -99,6 +100,9 @@ def stream_buttons(
             ),
         ],
     ]
+
+    if is_live:
+        rows.append([InlineKeyboardButton(stylize("🔴 LIVE NOW"), callback_data=f"live_now|{chat_id}")])
 
     if more_open:
         rows.extend([

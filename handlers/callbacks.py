@@ -17,6 +17,7 @@ from database.mongodb import get_chat_settings
 from player_ui import format_duration, stylize, now_playing_caption
 from thumbnails import get_thumb, save_requester_avatar
 from owner_manager import get_owner_url
+from youtube import get_stream_url
 
 LOGGER = logging.getLogger(__name__)
 
@@ -124,6 +125,7 @@ async def refresh_player_keyboard(client, chat_id, stream):
             shuffle=shuffle_enabled,
             owner_url=state.get("track", {}).get("_owner_url"),
             more_open=chat_id in _MORE_OPEN,
+            is_live=state.get("track", {}).get("is_live", False),
         )
 
         await message.edit_reply_markup(reply_markup=keyboard)
@@ -184,6 +186,7 @@ async def update_player_message(client, player_message, track, chat_id, stream):
         loop_mode=loop_mode,
         shuffle=shuffle_enabled,
         owner_url=track.get("_owner_url"),
+        is_live=track.get("is_live", False),
     )
 
     if player_message:

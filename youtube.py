@@ -160,7 +160,7 @@ def normalize_video(info):
         "title": info.get("title") or "Unknown title",
         "videoid": video_id,
         "duration": info.get("duration"),
-        "is_live": bool(info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming")),
+        "is_live": bool(info.get("is_live") or info.get("live_status") == "is_live"),
         "live_status": info.get("live_status") or "",
         "duration_text": format_duration(info.get("duration")),
         "views": info.get("view_count") or 0,

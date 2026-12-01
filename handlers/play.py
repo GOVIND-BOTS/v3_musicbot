@@ -343,8 +343,10 @@ async def resolve_track(query, media_type):
         return None
 
     track["webpage_url"] = webpage_url
-    track["media_type"] = media_type
     track["is_live"] = bool(track.get("is_live"))
+    if track["is_live"]:
+        media_type = "video"
+    track["media_type"] = media_type
 
     return track
 

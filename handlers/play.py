@@ -344,7 +344,7 @@ async def resolve_track(query, media_type):
 
     track["webpage_url"] = webpage_url
     track["media_type"] = media_type
-    track["is_live"] = bool(track.get("is_live") or track.get("duration") is None)
+    track["is_live"] = bool(track.get("is_live"))
 
     return track
 

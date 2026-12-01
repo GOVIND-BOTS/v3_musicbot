@@ -18,6 +18,7 @@ from handlers import register_handlers
 from stream import setup_stream
 from clone_manager import clone_manager
 from auto_broadcast import auto_broadcast_loop
+from handlers.autotag import autotag_scheduler_loop
 
 
 
@@ -92,6 +93,7 @@ async def main():
     bot_started = False
     assistant_started = False
     broadcast_task = None
+    autotag_task = None
 
     try:
         LOGGER.info("Checking MongoDB connection...")
@@ -129,6 +131,12 @@ async def main():
         )
         LOGGER.info("Automatic group promo broadcast scheduled.")
 
+        autotag_task = asyncio.create_task(
+            autotag_scheduler_loop(bot),
+            name="scheduled-group-reminders",
+        )
+        LOGGER.info("Opt-in scheduled group reminders initialized (IST).")
+
         LOGGER.info("Initializing Clone Manager...")
         await clone_manager.start_all(
             music_stream,
@@ -146,6 +154,15 @@ async def main():
         raise
 
     finally:
+        if autotag_task:
+            autotag_task.cancel()
+            try:
+                await autotag_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                LOGGER.exception("Autotag scheduler shutdown failed.")
+
         if broadcast_task:
             broadcast_task.cancel()
             try:

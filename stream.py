@@ -249,17 +249,15 @@ class MusicStream:
 
             if video_id:
                 thumb = await get_thumb(
-                    video_id,
-                    track.get("title", "Unknown Track"),
-                    track.get("duration_text")
+                    videoid=video_id,
+                    title=track.get("title", "Unknown Track"),
+                    duration=track.get("duration_text")
                     or track.get("duration", "Unknown"),
-                    track.get("views", 0),
-                    track.get("channel", "YouTube"),
-                    stylize("Adisha Music"),
-                    track.get(
-                        "requested_by_name",
-                        "Group member",
-                    ),
+                    views=track.get("views", 0),
+                    channel=track.get("channel", "YouTube"),
+                    bot_name="V3MUSIC",
+                    requested_by=track.get("requested_by_name", "Group member"),
+                    requester_avatar=track.get("_requester_avatar_path"),
                 )
 
             caption = now_playing_caption(track)

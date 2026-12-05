@@ -128,10 +128,6 @@ def stream_buttons(
             ],
             [
                 InlineKeyboardButton(
-                    stylize("🖼 CHANGE THUMBNAIL"),
-                    callback_data=f"thumb_change|{chat_id}",
-                ),
-                InlineKeyboardButton(
                     stylize("👑 OWNER"),
                     url=owner_url or f"tg://user?id={MAIN_OWNER_ID}",
                 ),

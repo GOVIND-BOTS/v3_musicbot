@@ -93,8 +93,67 @@ def get_video_id(track):
     return None
 
 
+async def _download_profile_photo(photo_client, user_id):
+    """Download a user's profile photo using the available Pyrogram API."""
+    # Method 1: get_user_profile_photos returns PhotoSize lists.
+    try:
+        photos = await photo_client.get_user_profile_photos(int(user_id), limit=1)
+        photo_sets = getattr(photos, "photos", None) or []
+        if photo_sets:
+            first_set = photo_sets[0]
+            if first_set:
+                photo = max(
+                    first_set,
+                    key=lambda item: getattr(item, "file_size", 0) or 0,
+                )
+                data = await photo_client.download_media(
+                    photo.file_id, in_memory=True
+                )
+                raw = _photo_download_bytes(data)
+                if raw:
+                    return raw
+    except Exception:
+        LOGGER.debug(
+            "get_user_profile_photos failed for requester %s via %s",
+            user_id, type(photo_client).__name__, exc_info=True,
+        )
+
+    # Method 2: resolve the user object and download its largest profile photo.
+    try:
+        profile = await photo_client.get_users(int(user_id))
+        profile_photo = getattr(profile, "photo", None)
+        file_id = (
+            getattr(profile_photo, "big_file_id", None)
+            or getattr(profile_photo, "small_file_id", None)
+        )
+        if file_id:
+            data = await photo_client.download_media(file_id, in_memory=True)
+            raw = _photo_download_bytes(data)
+            if raw:
+                return raw
+    except Exception:
+        LOGGER.debug(
+            "get_users profile-photo fallback failed for requester %s via %s",
+            user_id, type(photo_client).__name__, exc_info=True,
+        )
+    return None
+
+
+def _photo_download_bytes(data):
+    if data is None:
+        return None
+    if hasattr(data, "getvalue"):
+        return data.getvalue()
+    if hasattr(data, "read"):
+        data.seek(0)
+        return data.read()
+    if isinstance(data, (bytes, bytearray)):
+        return bytes(data)
+    return None
+
+
 async def _get_requester_avatar(user_id, *clients):
-    """Download the largest available Telegram profile photo from either client."""
+    """Try bot and assistant accounts until a Telegram profile photo is found."""
     if not user_id:
         return None
 
@@ -102,46 +161,24 @@ async def _get_requester_avatar(user_id, *clients):
         if not photo_client:
             continue
         try:
-            photos = await photo_client.get_user_profile_photos(
-                int(user_id), limit=1
-            )
-            if not photos or not photos.photos:
-                continue
-
-            sizes = photos.photos[0]
-            if not sizes:
-                continue
-            photo = max(sizes, key=lambda item: getattr(item, "file_size", 0) or 0)
-
-            data = await photo_client.download_media(
-                photo.file_id, in_memory=True
-            )
-            if data is None:
-                continue
-            if hasattr(data, "getvalue"):
-                raw = data.getvalue()
-            elif hasattr(data, "read"):
-                data.seek(0)
-                raw = data.read()
-            elif isinstance(data, (bytes, bytearray)):
-                raw = bytes(data)
-            else:
-                LOGGER.warning("Unexpected requester photo download result: %s",
-                               type(data).__name__)
-                continue
-
+            raw = await _download_profile_photo(photo_client, user_id)
             if raw:
-                LOGGER.info("Requester profile photo downloaded for user %s", user_id)
+                LOGGER.info(
+                    "Requester DP downloaded: user_id=%s client=%s bytes=%s",
+                    user_id, type(photo_client).__name__, len(raw),
+                )
                 return raw
         except Exception:
-            LOGGER.debug(
-                "Could not fetch requester profile photo using %s",
-                type(photo_client).__name__,
-                exc_info=True,
+            LOGGER.warning(
+                "Requester DP lookup failed for user %s using %s",
+                user_id, type(photo_client).__name__, exc_info=True,
             )
-    LOGGER.warning("No accessible profile photo found for requester %s", user_id)
-    return None
 
+    LOGGER.warning(
+        "No Telegram profile photo accessible for requester user_id=%s",
+        user_id,
+    )
+    return None
 
 async def generate_track_thumbnail(track, client=None, assistant=None):
     try:

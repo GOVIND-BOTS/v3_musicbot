@@ -1,7 +1,6 @@
 """Dynamic V3 Music player-card thumbnail renderer."""
 import asyncio
 import logging
-import math
 import re
 import uuid
 from io import BytesIO
@@ -84,15 +83,15 @@ def _fit_text(draw, text, font, max_width):
 
 def _background():
     image = Image.new("RGB", (WIDTH, HEIGHT))
-    pixels = image.load()
+    draw_bg = ImageDraw.Draw(image)
     for y in range(HEIGHT):
-        for x in range(WIDTH):
-            glow = max(0.0, 1 - math.sqrt(((x - 330) / 850) ** 2 + ((y - 120) / 650) ** 2))
-            pixels[x, y] = (
-                int(22 + 10 * glow),
-                int(76 + 55 * glow),
-                int(82 + 62 * glow),
-            )
+        blend = y / max(1, HEIGHT - 1)
+        color = (
+            int(28 - 9 * blend),
+            int(92 - 34 * blend),
+            int(102 - 38 * blend),
+        )
+        draw_bg.line((0, y, WIDTH, y), fill=color)
     image = image.convert("RGBA")
     bubbles = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     bd = ImageDraw.Draw(bubbles)
